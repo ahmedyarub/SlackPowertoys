@@ -239,7 +239,7 @@
   {
    "path": "src/main.bundle.cjs/powertoys-brief.js",
    "kind": "add",
-   "sha256": "8fbd92c0d8e3ab49bf45b7ae06b34cfcad7b7bb3d53db299d26fd00a3320d08b"
+   "sha256": "ee2c9badda191de83e69d9882a96b7e6581cfb45a10f13cfab3633e9e39769a7"
   },
   {
    "path": "src/main.bundle.cjs/powertoys-claude.js",

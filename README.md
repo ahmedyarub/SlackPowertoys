@@ -171,7 +171,8 @@ patches/files/...           files that are entirely new (written for Powertoys),
   video. **Propose tickets** asks the session you pick for comments and new tickets in your Notion Issues database,
   creating nothing until you approve each one.
 - **Brief:** a faint "Brief" chip in the huddle window, the same in every huddle at any time: your tickets with a
-  PR, a status change or a release in the past 24 hours, under a heading per status (Production with its release,
+  PR, a status change or a release since the last working day at this time (24 hours back, further past weekends
+  and US federal holidays, so Monday's brief starts on Friday), under a heading per status (Production with its release,
   UAT, Acceptance testing, Dev, Done, Code review, In progress, Blocked), one line each: the ticket ID as a link, its
   name in bold, what it was before, and its PRs (merged, open, closed); then PRs without a ticket. Laid out by code,
   no model (`"standup": {"releaseChannel", "githubUser"}`).

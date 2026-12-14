@@ -1,7 +1,8 @@
 // ---------------------------------------------------------------------------------------------
 // Powertoys (local addition): the brief from the "Brief" chip in a huddle window, in any huddle, at any time.
 //
-// Only your tickets with something in the past 24 hours, a line each: its ID and name, where it is (Production with
+// Only your tickets with something since the last working day at this time (24 hours back, further past weekends and
+// US federal holidays: on 14 Dec, a Monday, Saturday's release of ISS-2307 was outside a plain 24 hours), a line each: its ID and name, where it is (Production with
 // its release, UAT, Acceptance testing, Dev, Done, Code review, In progress, Blocked), what it was before if its status
 // changed, and its PRs (merged, open, closed). From your PRs (gh, dev.repos) updated in the past 24 hours, your
 // tickets' status changes in that time (Notion's page history) and Alfred's release posts (standup.releaseChannel,
@@ -18,6 +19,49 @@
 
   const settings = () => ({ releaseChannel: null, githubUser: null, ...readSettings().standup });
   const HOURS = 24;
+
+  /**
+   * US federal holidays of `year` on the days they're observed (Saturday's on the Friday before, Sunday's on the
+   * Monday after) -> ["2026-12-25", …], local dates.
+   */
+  function usHolidays(year) {
+    const nth = (month, weekday, n) => new Date(year, month, 1 + ((weekday - new Date(year, month, 1).getDay() + 7) % 7) + (n - 1) * 7);
+    const last = (month, weekday) => {
+      const end = new Date(year, month + 1, 0);
+      return new Date(year, month, end.getDate() - ((end.getDay() - weekday + 7) % 7));
+    };
+    const observed = (month, day) => {
+      const weekday = new Date(year, month, day).getDay();
+      return new Date(year, month, day + (weekday === 6 ? -1 : weekday === 0 ? 1 : 0));
+    };
+    return [
+      observed(0, 1), // New Year's Day
+      nth(0, 1, 3), // Martin Luther King Jr. Day
+      nth(1, 1, 3), // Presidents' Day
+      last(4, 1), // Memorial Day
+      observed(5, 19), // Juneteenth
+      observed(6, 4), // Independence Day
+      nth(8, 1, 1), // Labor Day
+      nth(9, 1, 2), // Columbus Day
+      observed(10, 11), // Veterans Day
+      nth(10, 4, 4), // Thanksgiving
+      observed(11, 25), // Christmas
+    ].map(dayKey);
+  }
+  const dayKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  // Next year's list too: New Year's Day on a Saturday is observed on 31 December.
+  const workingDay = (date) => ![0, 6].includes(date.getDay()) && ![...usHolidays(date.getFullYear()), ...usHolidays(date.getFullYear() + 1)].includes(dayKey(date));
+
+  /**
+   * Where the brief starts: 24 hours ago, moved back a day at a time past weekends and US holidays, so it always starts
+   * on a working day at this time of day (Monday's, and the day after a holiday's, reach back to the last working day).
+   */
+  function windowStart(now = new Date()) {
+    const since = new Date(now.getTime() - HOURS * 3600e3);
+    while (!workingDay(since)) since.setDate(since.getDate() - 1);
+    return since;
+  }
+  exports.windowStart = windowStart;
 
   async function teamOf(teamId) {
     const teams = await signedInTeams(slackPage());
@@ -73,11 +117,15 @@
   /** A Notion page's id (32 hex digits) in any of its URLs. */
   const pageKey = (url) => /([0-9a-f]{32})/.exec(String(url ?? "").replace(/-/g, ""))?.[1] ?? null;
 
-  /** My tickets with a merge, a status change or a release in the past 24 hours, a line each (Markdown). */
+  /** My tickets with a merge, a status change or a release since windowStart(), a line each (Markdown). */
   async function brief(teamId) {
     const { githubUser } = settings();
     const prefix = notion().ticketPrefix();
-    const since = new Date(Date.now() - HOURS * 3600e3);
+    const since = windowStart();
+    const extended = Date.now() - since.getTime() > HOURS * 3600e3 + 60e3;
+    const heading = extended
+      ? `since ${since.toLocaleString("en-US", { weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`
+      : `past ${HOURS} hours`;
     const problems = [];
     const team = await teamOf(teamId);
     // My PRs updated since then: opened, merged, closed.
@@ -156,7 +204,7 @@
     const lines = [...groups].flatMap(([group, items], index) => [...(index ? [""] : []), `### ${group}`, ...items]);
     log(`brief: ${tickets.length} tickets, ${loosePrs.length} PRs without a ticket, since ${since.toLocaleString()}${problems.length ? `, ${problems.length} missing` : ""}`);
     const note = problems.length ? `\n\nNot included: ${problems.join("; ")}.` : "";
-    return `**My tickets, past ${HOURS} hours**\n\n${lines.length ? lines.join("\n") : "- Nothing of mine merged, moved or released."}${note}`;
+    return `**My tickets, ${heading}**\n\n${lines.length ? lines.join("\n") : "- Nothing of mine merged, moved or released."}${note}`;
   }
 
   /** Where a ticket is: production or UAT once released there, else what its status says -> { group, detail, rank }. */
@@ -173,7 +221,7 @@
     return { group: status || "No status", rank: 8 };
   }
 
-  /** The Brief chip's brief, in any huddle: always my tickets' past 24 hours. */
+  /** The Brief chip's brief, in any huddle: always my tickets since the last working day at this time. */
   exports.forCall = ({ teamId }) => brief(teamId);
   exports.standup = ({ teamId }) => brief(teamId);
   exports.releases = releases;
