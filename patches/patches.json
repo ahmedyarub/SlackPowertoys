@@ -239,12 +239,12 @@
   {
    "path": "src/main.bundle.cjs/powertoys-brief.js",
    "kind": "add",
-   "sha256": "ee2c9badda191de83e69d9882a96b7e6581cfb45a10f13cfab3633e9e39769a7"
+   "sha256": "1d17130aa49d47f8ec577d31fffbf63007f45f1eb4276c58b2af391b6caa423f"
   },
   {
    "path": "src/main.bundle.cjs/powertoys-claude.js",
    "kind": "add",
-   "sha256": "d567d0cba17a4ad6fadaf2a97b2e2a70e40bfe3bcfd75579f21fb02cf85da163"
+   "sha256": "965ee9d066ad56f1ef76e1e89d8e08e94f45155faa6112bf0d02b20ca84ae2fc"
   },
   {
    "path": "src/main.bundle.cjs/powertoys-dev.js",

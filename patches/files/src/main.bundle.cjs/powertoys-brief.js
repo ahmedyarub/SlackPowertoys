@@ -192,9 +192,11 @@
     const prText = (pr) => `[#${pr.number}](${pr.url}) ${pr.state === "MERGED" ? "merged" : pr.state === "CLOSED" ? "closed without merging" : pr.isDraft ? "open, draft" : "open"}`;
     const line = (t, where, { prs = [], was } = {}) =>
       `- ${name(t)}${where.detail ? ` — ${where.detail}` : ""}${was && was !== t.status ? ` · was ${was}` : ""}${prs.length ? ` · ${prs.map(prText).join(" · ")}` : ""}`;
+    // Production goes by release, lowest version first ("v1.0.99" before "v1.0.314": numeric compare), then by ID.
+    const byNumber = (x, y) => String(x ?? "").localeCompare(String(y ?? ""), undefined, { numeric: true });
     const tickets = [...touched.values()]
       .map((each) => ({ ...each, where: stage(each.ticket, lastRelease.get(each.id)) }))
-      .sort((a, b) => a.where.rank - b.where.rank || a.id.localeCompare(b.id, undefined, { numeric: true }));
+      .sort((a, b) => a.where.rank - b.where.rank || (a.where.rank === 0 && byNumber(a.where.detail, b.where.detail)) || byNumber(a.id, b.id));
     const groups = new Map();
     for (const each of tickets) {
       if (!groups.has(each.where.group)) groups.set(each.where.group, []);

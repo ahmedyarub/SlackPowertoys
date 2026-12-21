@@ -957,24 +957,44 @@
 
   // --- A transcript for each video or audio file posted ----------------------------------------------------
   // Every 30 seconds, each workspace's files since the last look (files.list); those Slack has no transcript of get
-  // one requested, once each.
+  // one requested, once each. A clip Slack is still processing when first seen (its transcription "processing", or
+  // none yet) is looked at again on every pass, for up to a day, until it is done or shows "none": Slack can end there
+  // without a transcript (11-15 Dec 2026: six videos stayed at "none" because they were seen only once, mid-processing).
   function watchNewMedia() {
     const since = new Map(); // team id -> unix seconds
     const requested = new Set();
+    const waiting = new Map(); // file id -> { team: team id, created, status }: clips Slack was still processing
     const firstLook = Math.floor(Date.now() / 1000) - 3600;
+    const WAIT_SECONDS = 24 * 3600;
+    const label = (file) => `${file.id} (${file.title || file.name})`;
     const check = async () => {
       const page = slackPage();
       if (!page || !settings().autoTranscripts) return;
       for (const team of await signedInTeams(page)) {
         const now = Math.floor(Date.now() / 1000);
-        const result = await api(page, team, "files.list", { ts_from: since.get(team.id) ?? firstLook, count: 100 });
+        for (const [id, entry] of waiting) {
+          if (entry.team !== team.id || now - entry.created < WAIT_SECONDS) continue;
+          waiting.delete(id);
+          log(`transcript of ${id}: still "${entry.status}" after a day; no longer watched`);
+        }
+        const oldestWaiting = Math.min(...[...waiting.values()].filter((entry) => entry.team === team.id).map((entry) => entry.created));
+        const result = await api(page, team, "files.list", { ts_from: Math.min(since.get(team.id) ?? firstLook, oldestWaiting), count: 200 });
         if (!result.ok) continue;
         since.set(team.id, now - 60);
         for (const file of result.files ?? []) {
-          if (!isClip(file) || file.transcription?.status !== "none" || requested.has(file.id)) continue;
+          if (!isClip(file) || requested.has(file.id)) continue;
+          const status = file.transcription?.status ?? "not started";
+          if (status === "processing" || status === "not started") {
+            const before = waiting.get(file.id);
+            if (before?.status !== status) log(`transcript of ${label(file)}: Slack shows "${status}"; looking again until it's done`);
+            waiting.set(file.id, { team: team.id, created: file.created, status });
+            continue;
+          }
+          if (waiting.delete(file.id)) log(`transcript of ${label(file)}: Slack now shows "${status}"`);
+          if (status !== "none") continue;
           requested.add(file.id);
           const answer = await api(page, team, "files.retranscribe", { file_id: file.id, locale: transcriptLanguage(), reason: "generate-transcript" });
-          log(`transcript of ${file.id} (${file.title || file.name}) ${answer.ok ? "requested" : `not requested: ${answer.error}`}`);
+          log(`transcript of ${label(file)} ${answer.ok ? "requested" : `not requested: ${answer.error}`}`);
         }
       }
     };

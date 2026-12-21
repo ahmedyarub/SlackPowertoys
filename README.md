@@ -80,8 +80,8 @@ patches/files/...           files that are entirely new (written for Powertoys),
 - **Huddle summaries:** when a huddle you were in ends with a transcript, a notice offers "Summarize with Claude"
   (`"claude": {"huddleSummaries": false}` turns it off).
 - **A transcript for every video:** each video or audio file posted gets Slack's own transcript requested right away
-  (what "Generate transcript" does), so it is there when you need it (`"claude": {"autoTranscripts": false}` turns
-  it off).
+  (what "Generate transcript" does), so it is there when you need it; a clip Slack is still processing is looked at
+  again until it is done, for up to a day (`"claude": {"autoTranscripts": false}` turns it off).
 - **Huddles:** the huddle window opens maximized, from the screen before joining, with captions side by side instead
   of the huddle's thread (side by side only: the closed-caption overlay is turned off). Slack's AI notes notices never
   show: "Heads up — AI notes are on" is kept closed, as its **Got It** would, and "Everyone ready to start AI notes?"
@@ -173,7 +173,7 @@ patches/files/...           files that are entirely new (written for Powertoys),
 - **Brief:** a faint "Brief" chip in the huddle window, the same in every huddle at any time: your tickets with a
   PR, a status change or a release since the last working day at this time (24 hours back, further past weekends
   and US federal holidays, so Monday's brief starts on Friday), under a heading per status (Production with its release,
-  UAT, Acceptance testing, Dev, Done, Code review, In progress, Blocked), one line each: the ticket ID as a link, its
+  lowest version first, UAT, Acceptance testing, Dev, Done, Code review, In progress, Blocked), one line each: the ticket ID as a link, its
   name in bold, what it was before, and its PRs (merged, open, closed); then PRs without a ticket. Laid out by code,
   no model (`"standup": {"releaseChannel", "githubUser"}`).
 - **Tickets next to messages** (Notion read as you; `"notion": {"issues", "people", "ticketPrefix"}`): pointing at a
